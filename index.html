@@ -311,6 +311,8 @@ footer{padding-bottom:88px}
 </head>
 <body>
 <nav class="ux-nav" aria-label="Page navigation"><span class="ux-brand">DateKeeper</span><span class="ux-links"><details class="ux-more"><summary>More options</summary><span class="ux-menu"><a href="#ux-how">How it works</a><a href="#ux-price">Pricing</a><a href="#ux-faq">FAQ</a></span></details><a class="ux-join" href="#csSignup">Watch my dates — free</a></span></nav>
+<p class="ap-onjob" id="apOnJob">DateKeeper watches your important dates and warns you before they expire.</p>
+
 
 
 <section class="hero">
@@ -1476,6 +1478,97 @@ render();
 var ul=document.getElementById('watchUl');
 if(ul&&window.MutationObserver){ new MutationObserver(function(){render();}).observe(ul,{childList:true}); }
 window.__ddShapeFit={render:render,dayHours:DAY_HOURS,durations:DUR};
+})();
+</script>
+
+
+<style id="ap-style">
+:root{--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--sp-6:32px}
+.ap-onjob{max-width:680px;margin:16px auto 8px;padding:0 16px;text-align:center;font-weight:800;font-size:1.05rem;line-height:1.45}
+.ap-week{max-width:680px;margin:12px auto;padding:12px 16px;border:1.5px dashed rgba(127,127,127,.45);border-radius:16px;text-align:center;font-size:.98rem;line-height:1.5}
+.ap-week b{display:block;font-size:1.02rem;margin-bottom:4px}
+.ap-footer{margin:32px auto 24px;padding:0 16px;text-align:center;font-size:.9rem;opacity:.8}
+.ap-footer a{color:inherit;font-weight:700}
+.ap-replay{margin-left:8px;font:inherit;font-size:.85rem;font-weight:700;border:1.5px solid rgba(127,127,127,.4);background:transparent;color:inherit;border-radius:999px;padding:6px 14px;cursor:pointer;min-height:40px}
+.ap-guide{position:fixed;left:12px;right:12px;bottom:12px;z-index:9998;max-width:520px;margin:0 auto;background:#fff;color:#1c2430;border:1.5px solid rgba(30,30,20,.25);border-radius:18px;box-shadow:0 18px 40px rgba(20,20,10,.28);padding:16px;text-align:left}
+.ap-guide h3{margin:0 0 6px;font-size:1.05rem;color:#1c2430}
+.ap-guide p{margin:0 0 12px;line-height:1.5;font-size:.97rem}
+.ap-guide .ap-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ap-guide .ap-go{min-height:48px;padding:12px 22px;border-radius:999px;border:none;background:#1E2A44;color:#fff;font:inherit;font-weight:900;cursor:pointer}
+.ap-guide .ap-skip{min-height:48px;padding:12px 16px;border-radius:999px;border:1.5px solid rgba(30,30,20,.3);background:transparent;color:#1c2430;font:inherit;font-weight:700;cursor:pointer}
+.ap-guide .ap-step{font-size:.8rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;opacity:.6;margin-bottom:4px}
+.ap-hl{outline:3px solid #E9A13B!important;outline-offset:3px;border-radius:12px}
+.ap-unlock{position:fixed;inset:0;z-index:9999;background:rgba(20,20,15,.55);display:none;align-items:center;justify-content:center;padding:16px}
+.ap-unlock.ap-show{display:flex}
+.ap-unlock .ap-card{background:#fff;color:#1c2430;border-radius:20px;max-width:440px;width:100%;padding:24px;text-align:left;box-shadow:0 24px 50px rgba(0,0,0,.3)}
+.ap-unlock h3{margin:0 0 8px;color:#1c2430}
+.ap-unlock p{margin:0 0 16px;line-height:1.55}
+.ap-unlock .ap-row{display:flex;gap:8px;flex-wrap:wrap}
+.ap-unlock a.ap-plus{min-height:48px;padding:12px 22px;border-radius:999px;background:#1E2A44;color:#fff;font-weight:900;text-decoration:none;display:inline-flex;align-items:center}
+.ap-unlock button{min-height:48px;padding:12px 18px;border-radius:999px;border:1.5px solid rgba(30,30,20,.3);background:transparent;color:#1c2430;font:inherit;font-weight:700;cursor:pointer}
+</style>
+<footer class="ap-footer" id="apFooter">More from GoldTouch Studio &middot; <a href="https://apps.goldtouchstudio.com">See all apps</a><button type="button" class="ap-replay" id="apReplay">Replay the quick guide</button></footer>
+
+<script id="ap-script-duedate">
+(function(){"use strict";
+var ONJOB="DateKeeper watches your important dates and warns you before they expire.";
+var GKEY='duedate.guide.v1';
+function gflag(){try{return localStorage.getItem(GKEY);}catch(e){return 'done';}}
+function gset(v){try{localStorage.setItem(GKEY,v);}catch(e){}}
+function countNow(){try{var a=JSON.parse(localStorage.getItem('duedate.demo.watchlist.v1')||'[]');return (a&&a.length)?a.length:0;}catch(e){return 0;}}
+var card=document.createElement('div');card.className='ap-guide';card.id='apGuide';card.hidden=true;
+card.innerHTML='<div class="ap-step" id="apStepLabel"></div><h3 id="apGuideTitle"></h3><p id="apGuideText"></p><div class="ap-row"><button type="button" class="ap-go" id="apGo"></button><button type="button" class="ap-skip" id="apSkip">Skip guide</button></div>';
+document.body.appendChild(card);
+var step=0,baseline=0,poll=null;
+function show(n){
+  step=n;
+  document.getElementById('apStepLabel').textContent='Quick guide \u00b7 step '+(n+1)+' of 3';
+  var T=document.getElementById('apGuideTitle'),X=document.getElementById('apGuideText'),B=document.getElementById('apGo');
+  if(n===0){T.textContent='Welcome \u2014 here is the one job of this app';X.textContent=ONJOB;B.textContent='Start';}
+  if(n===1){T.textContent='Make your first one';X.textContent="Type one real date in your own words \u2014 for example \u201cMy passport expires March 2031\u201d \u2014 then tap Add it. It lands on your watchlist below.";B.textContent='Show me where';baseline=countNow();}
+  if(n===2){T.textContent='Done \u2014 that is yours now';X.textContent='Your first item is saved on this device. Everything else lives under More options whenever you want it.';B.textContent='Finish';}
+  card.hidden=false;
+}
+function hide(){card.hidden=true;if(poll){clearInterval(poll);poll=null;}}
+document.getElementById('apGo').addEventListener('click',function(){
+  if(step===0){show(1);return;}
+  if(step===1){var det=document.getElementById('dkMoreOptions');if(det)det.open=true;var tr=document.getElementById('typeRow');if(tr)tr.classList.add('show');var inp=document.getElementById('typeInput');if(inp){inp.scrollIntoView({block:'center'});inp.classList.add('ap-hl');setTimeout(function(){inp.classList.remove('ap-hl');},4000);try{inp.focus();}catch(e){}}
+    if(poll)clearInterval(poll);
+    poll=setInterval(function(){if(countNow()>baseline){clearInterval(poll);poll=null;show(2);}},600);
+    return;}
+  gset('done');hide();
+});
+document.getElementById('apSkip').addEventListener('click',function(){gset('skipped');hide();});
+var replay=document.getElementById('apReplay');
+if(replay)replay.addEventListener('click',function(){show(0);});
+if(!gflag())show(0);
+
+/* Due this week \u2014 front and center (required daily hook) */
+var week=document.createElement('div');week.className='ap-week';week.id='apWeek';
+var demoSec=document.getElementById('demo');
+if(demoSec&&demoSec.parentNode)demoSec.parentNode.insertBefore(week,demoSec);else document.body.appendChild(week);
+function esc(s){return String(s==null?'':s).replace(/</g,'&lt;');}
+function renderWeek(){
+  var items=[];try{items=JSON.parse(localStorage.getItem('duedate.demo.watchlist.v1')||'[]')||[];}catch(e){}
+  var now=new Date();now.setHours(0,0,0,0);var end=new Date(now.getTime()+7*864e5);
+  var due=items.filter(function(it){if(!it.dateISO)return false;var d=new Date(it.dateISO);return d>=now&&d<end;});
+  if(due.length){week.innerHTML='<b>Due this week</b>'+due.map(function(it){var d=new Date(it.dateISO);return '&#8226; '+esc(it.item||'Date')+' \u2014 '+d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});}).join('<br>');}
+  else week.innerHTML='<b>Due this week</b>Nothing is due in the next 7 days.';
+}
+renderWeek();setInterval(renderWeek,2000);
+/* Unlock: free plan holds 5 dates; fires only when the list grows past 5 this session, once per session */
+var u0=countNow();
+var unlock=document.createElement('div');unlock.className='ap-unlock';unlock.id='apUnlock';
+unlock.innerHTML='<div class="ap-card"><h3>That is more than the free plan holds</h3><p>Free DateKeeper watches your first 5 dates. Plus watches unlimited dates for $4.99/month. Your dates stay on your list either way.</p><div class="ap-row"><a class="ap-plus" href="#" data-ap-stripe="1">Go Plus \u2014 $4.99/month</a><button type="button" id="apUnlockClose">Not now</button></div></div>';
+document.body.appendChild(unlock);
+var apSrc=document.querySelector('a[href*="buy.stripe.com"]');var apA=unlock.querySelector('a.ap-plus');if(apSrc&&apA)apA.href=apSrc.href;
+document.getElementById('apUnlockClose').addEventListener('click',function(){unlock.classList.remove('ap-show');});
+setInterval(function(){
+  var n=countNow();
+  if(n>5&&n>u0){var go=true;try{if(sessionStorage.getItem('duedate.unlock.v1'))go=false;else sessionStorage.setItem('duedate.unlock.v1','1');}catch(e){}
+    if(go)unlock.classList.add('ap-show');u0=n;}
+},900);
+
 })();
 </script>
 
