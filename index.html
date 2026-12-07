@@ -308,6 +308,15 @@ footer{padding-bottom:88px}
 .ux-menu{position:absolute;right:0;top:calc(100% + 4px);background:#fff;border:1px solid rgba(0,0,0,.16);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;box-shadow:0 10px 28px rgba(0,0,0,.14);z-index:1001;min-width:150px;text-align:left}
 .habit-share .dk-more{max-width:560px;margin-left:auto;margin-right:auto}
 </style>
+
+<style id="startwhen-2026-12">
+.sw-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:12px auto 0;max-width:440px;text-align:left}
+.sw-row label{font-weight:800;color:var(--teal);font-size:.92rem}
+.sw-row label span{font-weight:600;color:#6B857F}
+.sw-row input{font:inherit;padding:8px 12px;border:2px solid var(--line);border-radius:999px;background:#fff;min-height:44px}
+.watchlist li .sw-edit{font:inherit;font-size:.82rem;padding:4px 8px;border:1.5px solid var(--line);border-radius:999px;background:#fff;max-width:138px}
+.ap-week .ap-due-today{display:block;margin-top:8px}
+</style>
 </head>
 <body>
 <nav class="ux-nav" aria-label="Page navigation"><span class="ux-brand">DateKeeper</span><span class="ux-links"><details class="ux-more"><summary>More options</summary><span class="ux-menu"><a href="#ux-how">How it works</a><a href="#ux-price">Pricing</a><a href="#ux-faq">FAQ</a></span></details><a class="ux-join" href="#csSignup">Watch my dates — free</a></span></nav>
@@ -337,6 +346,10 @@ footer{padding-bottom:88px}
         <div class="type-row" id="typeRow">
         <input id="typeInput" type="text" placeholder="My passport expires March 2031" aria-label="Type a date instead">
         <button id="typeGo" type="button">Add it</button>
+      </div>
+      <div class="sw-row" id="startWhenRow">
+        <label for="startWhenInput">Start when <span>(optional &mdash; defaults to the due date)</span></label>
+        <input id="startWhenInput" type="date" aria-label="Start when, optional, defaults to the due date">
       </div>
       <div class="chips">
         <button class="chip" type="button" data-say="My passport expires March 2031">&ldquo;My passport expires March 2031&rdquo;</button>
@@ -754,6 +767,9 @@ function parseSpoken(raw){
   var savedItems = [], restoring = false;
   function saveWatchlist(){ try{ localStorage.setItem(WL_KEY, JSON.stringify(savedItems)); }catch(e){} }
   function loadWatchlist(){ try{ var raw = localStorage.getItem(WL_KEY); if(raw){ var arr = JSON.parse(raw); if(arr && arr.length) return arr; } }catch(e){} return []; }
+  function isoDay(d){ if(!d) return ''; var x=new Date(d); if(isNaN(x)) return ''; return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); }
+  function normStartWhen(v, dueDate){ if(v){ var t=String(v).slice(0,10); if(/^\d{4}-\d{2}-\d{2}$/.test(t)) return t; } return isoDay(dueDate); }
+  function startLabel(sw){ if(!sw) return ''; var d=new Date(sw+'T12:00:00'); if(isNaN(d)) return sw; return MONTH_NAMES[d.getMonth()]+' '+d.getDate()+', '+d.getFullYear(); }
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var recog = null, listening = false;
 
@@ -820,23 +836,41 @@ function parseSpoken(raw){
   function addToWatchlist(p){
     var key = p.item + '|' + p.date.toDateString();
     if(seenKeys[key]) return; seenKeys[key] = 1;
+    var swInput = document.getElementById('startWhenInput');
+    var sw = normStartWhen(p.startWhen || (swInput ? swInput.value : ''), p.date);
+    p.startWhen = sw;
     var empty = document.getElementById('watchEmpty');
     if(empty) empty.remove();
     var li = document.createElement('li');
     var when = p.hasYear ? (MONTH_NAMES[p.date.getMonth()] + ' ' + p.date.getFullYear()) : (MONTH_NAMES[p.date.getMonth()] + ' ' + p.date.getDate());
     li.innerHTML = '<b></b><span></span>';
     li.querySelector('b').textContent = p.item;
-    if(p.leadDays && p.leadDays.length){
-      var rem = p.leadDays.map(function(d){ var rd = new Date(p.date.getTime()); rd.setDate(rd.getDate() - d); return MONTH_NAMES[rd.getMonth()] + ' ' + rd.getDate() + ', ' + rd.getFullYear(); });
-      li.querySelector('span').textContent = when + ' · reminders: ' + rem.join(' · ');
-    } else {
-      li.querySelector('span').textContent = when + ' · first heads-up ' + p.headsStr;
+    function renderSpan(){
+      var base;
+      if(p.leadDays && p.leadDays.length){
+        var rem = p.leadDays.map(function(d){ var rd = new Date(p.date.getTime()); rd.setDate(rd.getDate() - d); return MONTH_NAMES[rd.getMonth()] + ' ' + rd.getDate() + ', ' + rd.getFullYear(); });
+        base = when + ' · reminders: ' + rem.join(' · ');
+      } else {
+        base = when + ' · first heads-up ' + p.headsStr;
+      }
+      li.querySelector('span').textContent = base + ' · starts ' + startLabel(sw);
     }
+    renderSpan();
+    var swEdit = document.createElement('input');
+    swEdit.type = 'date'; swEdit.className = 'sw-edit'; swEdit.value = sw;
+    swEdit.setAttribute('aria-label', 'Edit start when for ' + p.item);
+    swEdit.title = 'Start when';
+    swEdit.addEventListener('change', function(){
+      sw = normStartWhen(swEdit.value, p.date); p.startWhen = sw; swEdit.value = sw; renderSpan();
+      var lis = watchUl.querySelectorAll('li:not(.empty)'); var idx = Array.prototype.indexOf.call(lis, li);
+      if(idx > -1 && savedItems[idx]){ savedItems[idx].startWhen = sw; saveWatchlist(); }
+    });
+    li.appendChild(swEdit);
     watchUl.appendChild(li);
     var cat = p.category || categoryForItem(p.item);
     if(cat) watchedCats[cat] = 1;
     if(!restoring){
-      savedItems.push({item:p.item, verb:p.verb, dateStr:p.dateStr, headsStr:p.headsStr, hasYear:p.hasYear, dateISO:p.date.toISOString(), category:cat || null, leadDays:(p.leadDays && p.leadDays.length) ? p.leadDays.slice() : null});
+      savedItems.push({item:p.item, verb:p.verb, dateStr:p.dateStr, headsStr:p.headsStr, hasYear:p.hasYear, dateISO:p.date.toISOString(), startWhen:sw, category:cat || null, leadDays:(p.leadDays && p.leadDays.length) ? p.leadDays.slice() : null});
       saveWatchlist();
     }
     var cb = document.getElementById('watchClear'); if(cb) cb.style.display = 'block';
@@ -900,7 +934,7 @@ function parseSpoken(raw){
     restoring = true;
     stored.forEach(function(r){
       savedItems.push(r);
-      addToWatchlist({item:r.item, verb:r.verb, dateStr:r.dateStr, headsStr:r.headsStr, hasYear:r.hasYear, date:new Date(r.dateISO), category:r.category || undefined, leadDays:r.leadDays || undefined});
+      addToWatchlist({item:r.item, verb:r.verb, dateStr:r.dateStr, headsStr:r.headsStr, hasYear:r.hasYear, date:new Date(r.dateISO), startWhen:r.startWhen || undefined, category:r.category || undefined, leadDays:r.leadDays || undefined});
     });
     restoring = false;
     var cb = document.getElementById('watchClear');
@@ -1548,12 +1582,23 @@ var week=document.createElement('div');week.className='ap-week';week.id='apWeek'
 var demoSec=document.getElementById('demo');
 if(demoSec&&demoSec.parentNode)demoSec.parentNode.insertBefore(week,demoSec);else document.body.appendChild(week);
 function esc(s){return String(s==null?'':s).replace(/</g,'&lt;');}
+week.setAttribute('data-today-only','1');
+function dayKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function effStart(it){if(it.startWhen)return String(it.startWhen).slice(0,10);if(!it.dateISO)return null;return dayKey(new Date(it.dateISO));}
+function dueDay(it){return it.dateISO?dayKey(new Date(it.dateISO)):null;}
+function isStartableToday(it,tk){var sw=effStart(it);return !!sw&&sw<=tk;}
+function isDueToday(it,tk){return dueDay(it)===tk;}
+window.__duedateStartWhen={effectiveStart:effStart,isStartableToday:isStartableToday,isDueToday:isDueToday};
 function renderWeek(){
   var items=[];try{items=JSON.parse(localStorage.getItem('duedate.demo.watchlist.v1')||'[]')||[];}catch(e){}
-  var now=new Date();now.setHours(0,0,0,0);var end=new Date(now.getTime()+7*864e5);
-  var due=items.filter(function(it){if(!it.dateISO)return false;var d=new Date(it.dateISO);return d>=now&&d<end;});
-  if(due.length){week.innerHTML='<b>Due this week</b>'+due.map(function(it){var d=new Date(it.dateISO);return '&#8226; '+esc(it.item||'Date')+' \u2014 '+d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});}).join('<br>');}
-  else week.innerHTML='<b>Due this week</b>Nothing is due in the next 7 days.';
+  var tk=dayKey(new Date());
+  var eligible=items.filter(function(it){return isStartableToday(it,tk);});
+  var dueToday=eligible.filter(function(it){return isDueToday(it,tk);});
+  var startable=eligible.filter(function(it){return !isDueToday(it,tk);});
+  function line(it){var d=new Date(it.dateISO);return '&#8226; '+esc(it.item||'Date')+' \u2014 due '+d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});}
+  var startHtml=startable.length?startable.map(line).join('<br>'):'Nothing new to start today.';
+  var dueHtml=dueToday.length?dueToday.map(line).join('<br>'):'Nothing is due today.';
+  week.innerHTML='<b>Today \u2014 startable now</b>'+startHtml+'<span class="ap-due-today"><b>Due today</b>'+dueHtml+'</span>';
 }
 renderWeek();setInterval(renderWeek,2000);
 /* Unlock: free plan holds 5 dates; fires only when the list grows past 5 this session, once per session */
